@@ -1,16 +1,20 @@
 # ==============================================================================
-# SCRIPT OTOMATISASI PIPELINE NOTEBOOK - BIG DATA LPP TVRI
-# Menjalankan 01, 02, 03, 04 secara berurutan dan menyimpan seluruh outputnya
-# ke dalam file .ipynb masing-masing.
+# SCRIPT OTOMATISASI PIPELINE & ONLINE LAUNCHER - BIG DATA LPP TVRI
+# 1. Konfirmasi IP MongoDB Atlas
+# 2. Menjalankan 01, 02, 03, 04 berurutan tanpa IDE & menyimpan outputnya
+# 3. Sinkronisasi output aman ke GitHub -> Streamlit Share
+# 4. Langsung membuka https://tvri-bigdata-dashboard.streamlit.app/
 # ==============================================================================
 
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $OutputEncoding = [System.Text.Encoding]::UTF8
 
 Set-Location -Path $PSScriptRoot
+$ONLINE_URL = "https://tvri-bigdata-dashboard.streamlit.app/"
 
 Write-Host "==============================================================" -ForegroundColor Cyan
-Write-Host "   TVRI BIG DATA PIPELINE LAUNCHER (01 -> 02 -> 03 -> 04)     " -ForegroundColor Cyan
+Write-Host "   TVRI BIG DATA ONLINE LAUNCHER (01 -> 02 -> 03 -> 04)       " -ForegroundColor Cyan
+Write-Host "   Target: https://tvri-bigdata-dashboard.streamlit.app/      " -ForegroundColor Cyan
 Write-Host "==============================================================" -ForegroundColor Cyan
 Write-Host ""
 
@@ -195,21 +199,46 @@ if ($exitCode -eq 0) {
     Write-Host "Pipeline selesai dijalankan dengan sukses." -ForegroundColor Green
     Write-Host ""
 
-    # Hentikan instance Streamlit lama di port 8501 jika ada agar memakai output terbaru
+    # Samarkan IP publik di output Notebook 02 agar aman sebelum disinkronkan ke GitHub
+    if ($publicIp -and $publicIp -ne "tidak terdeteksi") {
+        python -c "import pathlib; p = pathlib.Path('02_pyspark_transform.ipynb'); t = p.read_text(encoding='utf-8'); p.write_text(t.replace('$publicIp', 'disamarkan untuk keamanan'), encoding='utf-8')" 2>$null
+    }
+
+    # Sinkronisasi otomatis output terbaru ke GitHub agar Streamlit Online terbarui
+    if ((Get-Command git -ErrorAction SilentlyContinue) -and (Test-Path ".git")) {
+        Write-Host "[GITHUB] Memeriksa pembaruan output untuk disinkronkan ke Streamlit Online..." -ForegroundColor Cyan
+        if (Test-Path ".git\index.lock") {
+            Remove-Item ".git\index.lock" -Force -ErrorAction SilentlyContinue
+        }
+
+        git add 01_exploration.ipynb 02_pyspark_transform.ipynb 03_etl_validation.ipynb 04_deep_dive_analytics.ipynb cleaned_tvri_news.json cleaned_tvri_news.csv *.parquet *.png 2>$null
+        git diff --cached --quiet
+        if ($LASTEXITCODE -ne 0) {
+            $ts = Get-Date -Format "yyyy-MM-dd HH:mm"
+            git commit -m "Auto-update pipeline outputs ($ts)" | Out-Null
+            git push origin main
+            if ($LASTEXITCODE -eq 0) {
+                Write-Host "[GITHUB] Output terbaru berhasil di-push ke GitHub!" -ForegroundColor Green
+            } else {
+                Write-Host "[PERINGATAN] Gagal push ke GitHub. Dashboard online akan memakai versi commit terakhir." -ForegroundColor Yellow
+            }
+        } else {
+            Write-Host "[GITHUB] Seluruh output di GitHub sudah versi terbaru (tidak ada perubahan)." -ForegroundColor Gray
+        }
+        Write-Host ""
+    }
+
+    # Hentikan sisa proses Streamlit lokal di port 8501 bila ada (fokus penuh ke versi online)
     $existingConns = Get-NetTCPConnection -LocalPort 8501 -State Listen -ErrorAction SilentlyContinue
     if ($existingConns) {
-        Write-Host "[INFO] Menghentikan sesi Streamlit lama di port 8501..." -ForegroundColor Yellow
         $existingConns | ForEach-Object {
             Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue
         }
-        Start-Sleep -Seconds 1
     }
 
-    Write-Host "[STREAMLIT] Menyalakan Presentation Output Viewer & membuka browser..." -ForegroundColor Cyan
-    Write-Host "            URL: http://localhost:8501  (Tekan Ctrl+C untuk menghentikan)" -ForegroundColor Gray
-    Write-Host ""
-
-    & python -m streamlit run app.py --server.port 8501 --server.headless false --browser.gatherUsageStats false
+    Write-Host "[ONLINE] Membuka Dashboard Streamlit Online di browser..." -ForegroundColor Cyan
+    Write-Host "         URL: $ONLINE_URL" -ForegroundColor Green
+    Start-Process $ONLINE_URL
 } else {
     Write-Host "Pipeline berhenti karena terjadi error. Periksa pesan di atas." -ForegroundColor Red
     exit $exitCode

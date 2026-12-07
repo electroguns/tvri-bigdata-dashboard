@@ -1,6 +1,7 @@
 # Proyek Analisis Big Data Portal Berita LPP TVRI
 > **Tugas Akhir Semester (UAS) Mata Kuliah Big Data Analytics**  
-> *End-to-End Data Pipeline: Data Ingestion, Quality Profiling, PySpark Transformation, Parquet Multi-Target Storage, Integrity Validation, dan Executive Insight Dashboard.*
+> *End-to-End Data Pipeline: Data Ingestion, Quality Profiling, PySpark Transformation, Parquet Multi-Target Storage, Integrity Validation, dan Online Presentation Dashboard.*  
+> 🌐 **Live Online Dashboard:** **[https://tvri-bigdata-dashboard.streamlit.app/](https://tvri-bigdata-dashboard.streamlit.app/)**
 
 ---
 
@@ -206,20 +207,20 @@ MONGODB_COLLECTION=tvri_articles
 ```
 > *Catatan*: Jika koneksi MongoDB dibatasi oleh whitelist IP Atlas, pipeline tetap berjalan 100% aman menggunakan penyimpanan lokal Apache Parquet.
 
-### 4. Menjalankan Jupyter Notebooks
-Buka Jupyter Notebook di folder proyek dan jalankan notebook **secara berurutan**:
-1. Jalankan `01_exploration.ipynb` $\rightarrow$ Menghasilkan data bersih `cleaned_tvri_news.json`.
-2. Jalankan `02_pyspark_transform.ipynb` $\rightarrow$ Menginisiasi Spark, melakukan feature engineering, dan membuat file Parquet.
-3. Jalankan `03_etl_validation.ipynb` $\rightarrow$ Memvalidasi integritas data dan membuat visualisasi 01–05.
-4. Jalankan `04_deep_dive_analytics.ipynb` $\rightarrow$ Menghitung 5-Number summary, kerangka 5-Tier, dan visualisasi 09–10.
-
-### 5. Menjalankan Executive Insight Dashboard (Streamlit)
-Untuk menjalankan dashboard visual tanpa menampilkan kode program saat presentasi, jalankan perintah:
-```bash
-streamlit run app.py
+### 4. Menjalankan Pipeline Otomatis & Membuka Dashboard Online (`start.ps1`)
+Tanpa perlu membuka IDE / Jupyter, jalankan skrip otomatis berikut di PowerShell:
+```powershell
+.\start.ps1
 ```
-Aplikasi akan otomatis terbuka di peramban (*browser*) pada alamat:
-`http://localhost:8501`
+Skrip ini akan otomatis:
+1. Meminta konfirmasi IP whitelist MongoDB Atlas.
+2. Menjalankan notebook `01` $\rightarrow$ `02` $\rightarrow$ `03` $\rightarrow$ `04` dan menyimpan seluruh outputnya.
+3. Menyinkronkan output terbaru ke GitHub secara aman (`.env` dan `sql/` tetap terlindungi).
+4. Langsung membuka dashboard presentasi online di browser: **[https://tvri-bigdata-dashboard.streamlit.app/](https://tvri-bigdata-dashboard.streamlit.app/)**
+
+### 5. Akses Presentation Output Viewer & Dashboard Online (Streamlit Share)
+Seluruh output modul `01`–`04` (tanpa kode program secara default, dilengkapi fitur *Show/Hide*) serta **Dashboard Insight Interaktif Program 04** dapat diakses langsung secara online dari perangkat mana pun melalui:
+- 🌐 **[https://tvri-bigdata-dashboard.streamlit.app/](https://tvri-bigdata-dashboard.streamlit.app/)**
 
 ---
 
