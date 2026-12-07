@@ -56,6 +56,7 @@ $pythonCode = @'
 import os
 import sys
 import time
+import subprocess
 import nbformat
 from jupyter_client import KernelManager
 
@@ -79,7 +80,7 @@ def run_notebook(nb_path):
     nb = nbformat.read(nb_path, as_version=4)
 
     km = KernelManager(kernel_name="python3")
-    km.start_kernel(cwd=WORKDIR)
+    km.start_kernel(cwd=WORKDIR, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     kc = km.client()
     kc.start_channels()
     kc.wait_for_ready(timeout=60)
