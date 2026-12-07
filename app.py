@@ -200,15 +200,128 @@ div[data-testid="stVerticalBlockBorderWrapper"] {
     justify-content: space-between;
 }
 .terminal-pre {
-    margin: 0;
-    padding: 12px 14px;
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 0.81rem;
-    line-height: 1.48;
+    margin: 0 !important;
+    padding: 12px 14px !important;
+    font-family: 'JetBrains Mono', monospace !important;
+    font-size: 0.81rem !important;
+    line-height: 1.5 !important;
+    color: #cbd5e1 !important;
+    overflow-x: auto !important;
+    white-space: pre !important;
+    background: transparent !important;
+    border: none !important;
+}
+
+/* Section Heading & Key-Value Table untuk Output Rapi */
+.out-heading {
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: #93c5fd;
+    margin: 12px 0 8px 0;
+    padding-bottom: 5px;
+    border-bottom: 1px solid #1e293b;
+    letter-spacing: 0.01em;
+}
+.out-sublabel {
+    font-size: 0.84rem;
+    font-weight: 600;
     color: #cbd5e1;
-    overflow-x: auto;
-    white-space: pre;
-    background: transparent;
+    margin: 10px 0 6px 0;
+}
+.meta-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 6px 0 10px 0;
+}
+.meta-pill {
+    background: #0f172a;
+    border: 1px solid #1e293b;
+    border-radius: 7px;
+    padding: 4px 10px;
+    font-size: 0.78rem;
+    color: #cbd5e1;
+    font-family: 'JetBrains Mono', monospace;
+}
+.meta-pill b {
+    color: #60a5fa;
+}
+.kv-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 6px 0 12px 0;
+    border: 1px solid #1e293b;
+    border-radius: 10px;
+    overflow: hidden;
+    background-color: #0b1120;
+    font-size: 0.85rem;
+}
+.kv-table td {
+    padding: 8px 14px;
+    border-bottom: 1px solid #1e293b;
+}
+.kv-table tr:last-child td {
+    border-bottom: none;
+}
+.kv-table td.kv-key {
+    color: #94a3b8;
+    font-weight: 600;
+    width: 38%;
+    background-color: #0f172a;
+    border-right: 1px solid #1e293b;
+}
+.kv-table td.kv-val {
+    color: #f1f5f9;
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 600;
+}
+.out-banner {
+    padding: 9px 14px;
+    border-radius: 9px;
+    font-size: 0.84rem;
+    line-height: 1.5;
+    margin: 6px 0 8px 0;
+    border: 1px solid;
+}
+.out-banner-ok {
+    background: rgba(16, 185, 129, 0.10);
+    border-color: rgba(16, 185, 129, 0.35);
+    color: #a7f3d0;
+}
+.out-banner-info {
+    background: rgba(56, 189, 248, 0.09);
+    border-color: rgba(56, 189, 248, 0.32);
+    color: #bae6fd;
+}
+.out-banner-warn {
+    background: rgba(245, 158, 11, 0.10);
+    border-color: rgba(245, 158, 11, 0.35);
+    color: #fde68a;
+}
+.audit-item {
+    background: #0b1120;
+    border: 1px solid #1e293b;
+    border-radius: 9px;
+    padding: 10px 14px;
+    margin: 6px 0;
+}
+.audit-title {
+    font-weight: 700;
+    font-size: 0.86rem;
+    color: #e2e8f0;
+    margin-bottom: 4px;
+}
+.pass-badge {
+    display: inline-block;
+    background: rgba(16, 185, 129, 0.16);
+    color: #34d399;
+    border: 1px solid rgba(16, 185, 129, 0.4);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 1px 8px;
+    border-radius: 5px;
+    margin-right: 6px;
 }
 
 /* Tabel Pandas HTML di Mode Gelap */
@@ -429,6 +542,218 @@ def load_notebook_json(nb_path: str, file_mtime: float):
         return json.load(f)
 
 
+def _render_kv_table(pairs):
+    """Merender daftar pasangan (key, value) menjadi tabel HTML 2 kolom yang rapi."""
+    rows_html = "".join(
+        f'<tr><td class="kv-key">{html.escape(k)}</td><td class="kv-val">{html.escape(v)}</td></tr>'
+        for k, v in pairs
+    )
+    return f'<table class="kv-table"><tbody>{rows_html}</tbody></table>'
+
+
+def _render_html_table(headers, rows, caption=None):
+    """Merender tabel terstruktur menggunakan gaya .nb-table-wrap."""
+    ths = "".join(f"<th>{html.escape(h)}</th>" for h in headers)
+    trs = ""
+    for row in rows:
+        tds = "".join(f"<td>{html.escape(c)}</td>" for c in row)
+        trs += f"<tr>{tds}</tr>"
+    cap = f'<div style="padding:6px 12px; font-size:0.76rem; color:#64748b; border-top:1px solid #1e293b;">{html.escape(caption)}</div>' if caption else ""
+    return (
+        f'<div class="nb-table-wrap">'
+        f'<table class="dataframe"><thead><tr>{ths}</tr></thead><tbody>{trs}</tbody></table>'
+        f'{cap}</div>'
+    )
+
+
+def format_stream_to_html(text: str) -> str:
+    """Mengonversi output stream (df.info, tabel Spark, key-value, status) menjadi HTML terstruktur."""
+    lines = text.replace("\r\n", "\n").splitlines()
+    n = len(lines)
+    i = 0
+    parts = []
+    plain_buf = []
+
+    def flush_plain():
+        if plain_buf:
+            joined = "\n".join(plain_buf).strip("\n")
+            if joined:
+                parts.append(
+                    f'<div class="terminal-box">'
+                    f'<pre class="terminal-pre">{html.escape(joined)}</pre>'
+                    f'</div>'
+                )
+            plain_buf.clear()
+
+    kv_re = re.compile(r"^\s*(?:-\s+)?([A-Za-z0-9 ()%/.,_-]{2,70}?)\s*:\s+(.+?)\s*$")
+
+    while i < n:
+        line = lines[i]
+        s = line.strip()
+
+        if not s:
+            if plain_buf:
+                plain_buf.append("")
+            i += 1
+            continue
+
+        # 1. Heading === ... ===
+        m_head = re.match(r"^===\s*(.+?)\s*===$", s)
+        if m_head:
+            flush_plain()
+            parts.append(f'<div class="out-heading">🔹 {html.escape(m_head.group(1))}</div>')
+            i += 1
+            continue
+
+        # 2. pandas df.info() block
+        if s.startswith("<class 'pandas."):
+            flush_plain()
+            pills = []
+            col_rows = []
+            i += 1
+            while i < n:
+                cur = lines[i].strip()
+                if cur.startswith("RangeIndex:") or cur.startswith("Index:"):
+                    pills.append(f'<span class="meta-pill"><b>Entri:</b> {html.escape(cur.split(":", 1)[1].strip())}</span>')
+                elif cur.startswith("Data columns"):
+                    m_tot = re.search(r"total\s+(\d+)\s+columns", cur)
+                    if m_tot:
+                        pills.append(f'<span class="meta-pill"><b>Total Kolom:</b> {m_tot.group(1)}</span>')
+                elif cur.startswith("dtypes:"):
+                    pills.append(f'<span class="meta-pill"><b>Tipe:</b> {html.escape(cur.split(":", 1)[1].strip())}</span>')
+                elif cur.startswith("memory usage:"):
+                    pills.append(f'<span class="meta-pill"><b>Memori:</b> {html.escape(cur.split(":", 1)[1].strip())}</span>')
+                    i += 1
+                    break
+                else:
+                    m_col = re.match(r"^\s*(\d+)\s+(.+?)\s+(\d+\s+non-null)\s+(\S+)\s*$", lines[i])
+                    if m_col:
+                        col_rows.append([m_col.group(1), m_col.group(2).strip(), m_col.group(3), m_col.group(4)])
+                i += 1
+            if pills:
+                parts.append(f'<div class="meta-pills">{"".join(pills)}</div>')
+            if col_rows:
+                parts.append(_render_html_table(["#", "Nama Kolom", "Non-Null Count", "Tipe Data"], col_rows))
+            continue
+
+        # 3. PySpark printSchema() block
+        if s == "root" and i + 1 < n and lines[i + 1].lstrip().startswith("|--"):
+            flush_plain()
+            schema_rows = []
+            i += 1
+            idx_col = 1
+            while i < n and lines[i].lstrip().startswith("|--"):
+                m_sc = re.match(r"^\s*\|--\s+([^:]+):\s+([^(]+?)\s*\(nullable\s*=\s*(true|false)\)\s*$", lines[i])
+                if m_sc:
+                    schema_rows.append([str(idx_col), m_sc.group(1).strip(), m_sc.group(2).strip(), m_sc.group(3)])
+                    idx_col += 1
+                i += 1
+            if schema_rows:
+                parts.append(_render_html_table(["No", "Nama Kolom", "Tipe Data Spark", "Nullable"], schema_rows))
+            continue
+
+        # 4. PySpark ASCII Table (+---+---+)
+        if re.match(r"^\+[-+]+\+$", s) and i + 1 < n and lines[i + 1].strip().startswith("|"):
+            flush_plain()
+            i += 1
+            headers = [c.strip() for c in lines[i].strip().strip("|").split("|")]
+            i += 1
+            if i < n and re.match(r"^\+[-+]+\+$", lines[i].strip()):
+                i += 1
+            table_rows = []
+            while i < n:
+                cur = lines[i].strip()
+                if re.match(r"^\+[-+]+\+$", cur):
+                    i += 1
+                    break
+                if cur.startswith("|"):
+                    row_cells = [c.strip() for c in cur.strip("|").split("|")]
+                    table_rows.append(row_cells)
+                i += 1
+            caption = None
+            if i < n and lines[i].strip().startswith("only showing top"):
+                caption = lines[i].strip()
+                i += 1
+            parts.append(_render_html_table(headers, table_rows, caption=caption))
+            continue
+
+        # 5. Audit numbered blocks (e.g. "1. Validasi ...")
+        if re.match(r"^\d+\.\s+Validasi\s+", s):
+            flush_plain()
+            audit_title = s
+            audit_lines = []
+            i += 1
+            while i < n and lines[i].strip() and not re.match(r"^\d+\.\s+Validasi\s+", lines[i].strip()):
+                audit_lines.append(lines[i].strip())
+                i += 1
+            sub_html = ""
+            for al in audit_lines:
+                if "[STATUS: PASS]" in al:
+                    msg = al.replace("->", "").replace("[STATUS: PASS]", "").strip()
+                    sub_html += f'<div style="margin-top:4px;"><span class="pass-badge">PASS</span><span style="color:#a7f3d0; font-size:0.83rem;">{html.escape(msg)}</span></div>'
+                else:
+                    sub_html += f'<div style="color:#94a3b8; font-size:0.82rem; margin-left:4px;">{html.escape(al)}</div>'
+            parts.append(f'<div class="audit-item"><div class="audit-title">{html.escape(audit_title)}</div>{sub_html}</div>')
+            continue
+
+        # 6. Status Banners ([SUKSES], [INFO], [STATUS], [FALLBACK], [INTEGRASI...], [STORAGE...])
+        m_tag = re.match(r"^\[(SUKSES|INFO DATABASE|INFO|STATUS|FALLBACK|INTEGRASI [A-Z]+|STORAGE [A-Z]+)\]\s*(.*)$", s)
+        if m_tag:
+            flush_plain()
+            tag, msg = m_tag.group(1), m_tag.group(2)
+            cls = "out-banner-ok" if tag == "SUKSES" else ("out-banner-warn" if tag in ("FALLBACK", "INFO DATABASE") else "out-banner-info")
+            body_lines = [f"<b>[{html.escape(tag)}]</b> {html.escape(msg)}"]
+            i += 1
+            # Kumpulkan sub-baris berindentasi atau lanjutan terkait (misal "  1. ...", "  - ...")
+            sub_kv = []
+            while i < n and lines[i].strip() and not re.match(r"^\[(SUKSES|INFO|STATUS|FALLBACK|INTEGRASI|STORAGE|===)", lines[i].strip()):
+                sub_s = lines[i].strip()
+                if lines[i].startswith("  ") and ":" in sub_s and not sub_s.startswith("http"):
+                    k_part, v_part = sub_s.split(":", 1)
+                    sub_kv.append((k_part.lstrip("- ").strip(), v_part.strip()))
+                    i += 1
+                elif lines[i].startswith("  "):
+                    body_lines.append(html.escape(sub_s))
+                    i += 1
+                else:
+                    break
+            parts.append(f'<div class="out-banner {cls}">{"<br/>".join(body_lines)}</div>')
+            if sub_kv:
+                parts.append(_render_kv_table(sub_kv))
+            continue
+
+        # 7. Key-Value pairs block (minimal 2 baris berurutan atau diawali "- ")
+        m_kv = kv_re.match(line)
+        if m_kv and not s.startswith("http") and not s.startswith("<"):
+            kv_list = []
+            j = i
+            while j < n:
+                mj = kv_re.match(lines[j])
+                if mj and not lines[j].strip().startswith("http") and not lines[j].strip().startswith("<"):
+                    kv_list.append((mj.group(1).strip(), mj.group(2).strip()))
+                    j += 1
+                else:
+                    break
+            if len(kv_list) >= 1:
+                flush_plain()
+                parts.append(_render_kv_table(kv_list))
+                i = j
+                continue
+
+        # 8. Sub-judul sebelum tabel/data (misal "5 Baris Pertama ...", "Ringkasan Nilai Kunci:")
+        if s.endswith(":") and len(s) <= 80 and not s.startswith("http"):
+            flush_plain()
+            parts.append(f'<div class="out-sublabel">📌 {html.escape(s)}</div>')
+            i += 1
+            continue
+
+        plain_buf.append(line)
+        i += 1
+
+    flush_plain()
+    return "".join(parts)
+
+
 def render_single_output(out: dict, show_errors: bool = True):
     """Merender satu blok output Jupyter ke tampilan Streamlit yang rapi."""
     otype = out.get("output_type", "")
@@ -436,16 +761,9 @@ def render_single_output(out: dict, show_errors: bool = True):
     if otype == "stream":
         text = "".join(out.get("text", [])).strip("\r\n")
         if text:
-            escaped = html.escape(text)
-            st.markdown(
-                f"""
-                <div class="terminal-box">
-                    <div class="terminal-header"><span>OUTPUT EKSEKUSI</span><span>{out.get('name', 'stdout').upper()}</span></div>
-                    <pre class="terminal-pre">{escaped}</pre>
-                </div>
-                """,
-                unsafe_allow_html=True,
-            )
+            rendered_html = format_stream_to_html(text)
+            if rendered_html:
+                st.html(rendered_html)
 
     elif otype in ("display_data", "execute_result"):
         data = out.get("data", {})
@@ -465,20 +783,11 @@ def render_single_output(out: dict, show_errors: bool = True):
             raw_html = "".join(data["text/html"])
             clean_html = re.sub(r"<style[^>]*>.*?</style>", "", raw_html, flags=re.DOTALL | re.IGNORECASE)
             clean_html = re.sub(r"<script[^>]*>.*?</script>", "", clean_html, flags=re.DOTALL | re.IGNORECASE)
-            st.markdown(f'<div class="nb-table-wrap">{clean_html}</div>', unsafe_allow_html=True)
+            st.html(f'<div class="nb-table-wrap">{clean_html}</div>')
         elif "text/plain" in data:
             plain = "".join(data["text/plain"]).strip("\r\n")
             if plain and not plain.startswith("<Figure size"):
-                escaped = html.escape(plain)
-                st.markdown(
-                    f"""
-                    <div class="terminal-box">
-                        <div class="terminal-header"><span>HASIL DATA</span><span>PLAIN</span></div>
-                        <pre class="terminal-pre">{escaped}</pre>
-                    </div>
-                    """,
-                    unsafe_allow_html=True,
-                )
+                st.html(format_stream_to_html(plain))
 
     elif otype == "error" and show_errors:
         ename = out.get("ename", "Error")
