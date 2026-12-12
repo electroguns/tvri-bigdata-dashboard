@@ -18,15 +18,17 @@ Write-Host "   Target: https://tvri-bigdata-dashboard.streamlit.app/      " -For
 Write-Host "==============================================================" -ForegroundColor Cyan
 Write-Host ""
 
-# Pastikan Python tersedia
-if (-not (Get-Command python -ErrorAction SilentlyContinue)) {
-    Write-Host "[ERROR] Perintah 'python' tidak ditemukan di PATH." -ForegroundColor Red
+# Gunakan Python dari Virtual Environment (.venv) bila tersedia
+$pyExe = if (Test-Path ".\.venv\Scripts\python.exe") { ".\.venv\Scripts\python.exe" } else { "python" }
+if (-not (Get-Command $pyExe -ErrorAction SilentlyContinue)) {
+    Write-Host "[ERROR] Python (.venv atau global) tidak ditemukan." -ForegroundColor Red
     exit 1
 }
+Write-Host "[ENV] Menggunakan Python: $pyExe" -ForegroundColor Gray
 
 # Cek IP Publik saat ini untuk memudahkan pengecekan whitelist MongoDB Atlas
 Write-Host "[INFO] Mendeteksi IP publik perangkat Anda saat ini..." -ForegroundColor Gray
-$publicIp = python -c "from config import get_current_public_ip; print(get_current_public_ip())" 2>$null
+$publicIp = & $pyExe -c "from config import get_current_public_ip; print(get_current_public_ip())" 2>$null
 if ([string]::IsNullOrWhiteSpace($publicIp)) {
     $publicIp = "tidak terdeteksi"
 }
@@ -185,7 +187,7 @@ if __name__ == "__main__":
 
 try {
     Set-Content -Path $tempRunner -Value $pythonCode -Encoding UTF8
-    & python $tempRunner
+    & $pyExe $tempRunner
     $exitCode = $LASTEXITCODE
 }
 finally {
@@ -201,7 +203,7 @@ if ($exitCode -eq 0) {
 
     # Samarkan IP publik di output Notebook 02 agar aman sebelum disinkronkan ke GitHub
     if ($publicIp -and $publicIp -ne "tidak terdeteksi") {
-        python -c "import pathlib; p = pathlib.Path('02_pyspark_transform.ipynb'); t = p.read_text(encoding='utf-8'); p.write_text(t.replace('$publicIp', 'disamarkan untuk keamanan'), encoding='utf-8')" 2>$null
+        & $pyExe -c "import pathlib; p = pathlib.Path('02_pyspark_transform.ipynb'); t = p.read_text(encoding='utf-8'); p.write_text(t.replace('$publicIp', 'disamarkan untuk keamanan'), encoding='utf-8')" 2>$null
     }
 
     # Sinkronisasi otomatis output terbaru ke GitHub agar Streamlit Online terbarui

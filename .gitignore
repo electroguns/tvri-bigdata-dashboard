@@ -2,7 +2,9 @@
 .env
 *.env.local
 
-# Cache & Artefak Python
+# Virtual Environment & Cache Python
+.venv/
+venv/
 __pycache__/
 *.py[cod]
 *$py.class

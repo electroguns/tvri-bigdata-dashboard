@@ -30,7 +30,7 @@ import plotly.graph_objects as go
 # 1. KONFIGURASI HALAMAN & DESIGN SYSTEM
 # ==============================================================================
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DATA_CAPTURED_DATE = "23 Nov 2026"
+DATA_CAPTURED_DATE = "21 November 2026"
 DATA_COVERAGE_RANGE = "14 Sep 2018 – 21 Nov 2026"
 
 st.set_page_config(
@@ -495,6 +495,7 @@ st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
 # 2. DEFINISI HALAMAN PRESENTASI & LOADER NOTEBOOK
 # ==============================================================================
 PAGES = [
+    "🎬 00 · Cover Presentasi",
     "📄 01 · Exploratory Data Analysis",
     "⚡ 02 · PySpark Transform & Storage",
     "✅ 03 · ETL Validation & Charts",
@@ -831,8 +832,80 @@ def render_nav_controls(current_page: str, key_prefix: str):
             )
 
 
-def render_notebook_output_page(page_key: str, show_code: bool = False):
-    """Merender halaman output murni dari file .ipynb terpilih."""
+def set_slide_index(state_key: str, new_idx: int):
+    """Callback aman untuk berpindah slide di dalam modul PowerPoint."""
+    st.session_state[state_key] = new_idx
+
+
+def _extract_step_title(step: dict, idx_num: int) -> str:
+    """Mengambil judul singkat slide dari heading Markdown pertama."""
+    md = step.get("markdown", "") or ""
+    for line in md.splitlines():
+        s = line.strip()
+        if s.startswith("#"):
+            return s.lstrip("#").strip()
+    return f"Langkah {idx_num:02d}" if step.get("source") is not None else "Ringkasan & Rekomendasi"
+
+
+def render_cover_slide():
+    """Merender Slide 0 (Cover Presentasi PowerPoint)."""
+    st.markdown(
+        f"""
+        <div style="background: linear-gradient(135deg, #0f172a 0%, #172554 55%, #0b0f19 100%);
+                    border: 1px solid #1e3a8a; border-radius: 18px; padding: 42px 38px;
+                    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45); margin-bottom: 20px;">
+            <div style="display:inline-block; background:rgba(56, 189, 248, 0.14); color:#38bdf8;
+                        border:1px solid rgba(56, 189, 248, 0.35); border-radius:999px;
+                        padding:5px 14px; font-size:0.78rem; font-weight:700; letter-spacing:0.06em; margin-bottom:16px;">
+                📺 UJIAN AKHIR SEMESTER · BIG DATA ANALYTICS
+            </div>
+            <h1 style="font-size:2.35rem; font-weight:800; color:#ffffff; margin:0 0 12px 0; line-height:1.18;">
+                Analisis Big Data Portal Berita LPP TVRI
+            </h1>
+            <p style="font-size:1.02rem; color:#cbd5e1; max-width:860px; line-height:1.6; margin:0 0 26px 0;">
+                End-to-End Data Pipeline: Eksplorasi &amp; Audit Kualitas Data, Transformasi Terdistribusi Apache PySpark,
+                Penyimpanan Kolumnar Apache Parquet &amp; MongoDB Atlas, Validasi Integritas, hingga Kerangka Kerja <b>5-Tier Statistical Engagement</b>.
+            </p>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:14px; margin-bottom:24px;">
+                <div class="kpi-wrapper">
+                    <div class="kpi-label"><span>Data Terkurasi</span><span>📰</span></div>
+                    <div class="kpi-val">3,735</div>
+                    <div class="kpi-badge">Artikel Unik Bersih</div>
+                </div>
+                <div class="kpi-wrapper">
+                    <div class="kpi-label"><span>Total Pembaca</span><span>👁️</span></div>
+                    <div class="kpi-val">145.71M</div>
+                    <div class="kpi-badge">Akumulasi Views</div>
+                </div>
+                <div class="kpi-wrapper">
+                    <div class="kpi-label"><span>Data Diambil</span><span>📅</span></div>
+                    <div class="kpi-val" style="font-size:1.35rem;">{DATA_CAPTURED_DATE}</div>
+                    <div class="kpi-badge">{DATA_COVERAGE_RANGE}</div>
+                </div>
+                <div class="kpi-wrapper">
+                    <div class="kpi-label"><span>Arsitektur</span><span>⚡</span></div>
+                    <div class="kpi-val" style="font-size:1.35rem;">PySpark + Parquet</div>
+                    <div class="kpi-badge">Hemat 63% Storage</div>
+                </div>
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    c1, c2, c3 = st.columns([2, 1.5, 2])
+    with c2:
+        st.button(
+            "🎬 Mulai Presentasi (Ke Modul 01) ▶",
+            use_container_width=True,
+            type="primary",
+            on_click=set_active_page,
+            args=(PAGES[1],),
+        )
+
+
+def render_notebook_output_page(page_key: str, show_code: bool = False, ppt_mode: bool = True):
+    """Merender halaman output murni dari file .ipynb terpilih dalam mode Slide PowerPoint atau Gulir."""
     meta = NOTEBOOK_MAP[page_key]
     nb_path = os.path.join(BASE_DIR, meta["file"])
 
@@ -916,11 +989,10 @@ def render_notebook_output_page(page_key: str, show_code: bool = False):
             "Jalankan `.\\\\start.ps1` di PowerShell untuk mengeksekusi seluruh notebook dan menyimpan outputnya."
         )
 
-    # Render setiap kartu langkah
-    for step_idx, step in enumerate(steps, start=1):
+    def _render_step_card(step_idx: int, step: dict):
         with st.container(border=True):
             if step["source"] is not None:
-                badge_lbl = f"LANGKAH {step_idx:02d}"
+                badge_lbl = f"SLIDE {step_idx:02d}"
                 if step["exec_count"]:
                     badge_lbl += f" · IN [{step['exec_count']}]"
                 st.markdown(f'<span class="step-badge">{badge_lbl}</span>', unsafe_allow_html=True)
@@ -941,6 +1013,64 @@ def render_notebook_output_page(page_key: str, show_code: bool = False):
                 if step["source"].strip():
                     with st.expander("💻 Show / Hide Kode Program", expanded=show_code):
                         st.code(step["source"], language="python")
+
+    if ppt_mode and len(steps) > 0:
+        slide_key = f"slide_idx_{page_key}"
+        if slide_key not in st.session_state:
+            st.session_state[slide_key] = 0
+        cur_s = max(0, min(st.session_state[slide_key], len(steps) - 1))
+        st.session_state[slide_key] = cur_s
+
+        # Progress Bar ala PowerPoint
+        st.progress((cur_s + 1) / len(steps))
+
+        # Kontrol Slide: Sebelumnya | Dropdown Pilih Slide | Berikutnya
+        slide_labels = [f"Slide {i + 1}/{len(steps)}: {_extract_step_title(st_item, i + 1)}" for i, st_item in enumerate(steps)]
+        col_sp, col_sm, col_sn = st.columns([1.15, 3.7, 1.15])
+        with col_sp:
+            if cur_s > 0:
+                st.button("◀ Slide Sebelumnya", key=f"{slide_key}_prev", use_container_width=True, on_click=set_slide_index, args=(slide_key, cur_s - 1))
+            else:
+                p_idx = PAGES.index(page_key)
+                if p_idx > 0:
+                    st.button("⏮ Modul Sebelumnya", key=f"{slide_key}_prev_mod", use_container_width=True, on_click=set_active_page, args=(PAGES[p_idx - 1],))
+
+        with col_sm:
+            chosen = st.selectbox(
+                "Pilih Slide:",
+                options=list(range(len(steps))),
+                index=cur_s,
+                format_func=lambda i: slide_labels[i],
+                key=f"{slide_key}_select",
+                label_visibility="collapsed",
+            )
+            if chosen != cur_s:
+                st.session_state[slide_key] = chosen
+                st.rerun()
+
+        with col_sn:
+            if cur_s < len(steps) - 1:
+                st.button("Slide Berikutnya ▶", key=f"{slide_key}_next", use_container_width=True, on_click=set_slide_index, args=(slide_key, cur_s + 1))
+            else:
+                p_idx = PAGES.index(page_key)
+                if p_idx < len(PAGES) - 1:
+                    st.button("Modul Berikutnya ⏭", key=f"{slide_key}_next_mod", use_container_width=True, on_click=set_active_page, args=(PAGES[p_idx + 1],))
+
+        # Render 1 Slide Fokus di Layar
+        _render_step_card(cur_s + 1, steps[cur_s])
+
+        # Footer Slide ala PowerPoint
+        st.markdown(
+            f"<div style='display:flex; justify-content:space-between; font-size:0.78rem; color:#64748b; padding:4px 4px 10px 4px;'>"
+            f"<span>📺 {html.escape(meta['short'])}</span>"
+            f"<span>Slide <b>{cur_s + 1}</b> dari <b>{len(steps)}</b> &nbsp;|&nbsp; 📅 Data terakhir diambil: <b>{DATA_CAPTURED_DATE}</b></span>"
+            f"</div>",
+            unsafe_allow_html=True,
+        )
+    else:
+        # Mode Gulir Penuh
+        for step_idx, step in enumerate(steps, start=1):
+            _render_step_card(step_idx, step)
 
     st.markdown("<div style='height:8px;'></div>", unsafe_allow_html=True)
     render_nav_controls(page_key, key_prefix="bottom")
@@ -1065,6 +1195,11 @@ with st.sidebar:
     )
 
     if active_page in NOTEBOOK_MAP:
+        ppt_mode_toggle = st.toggle(
+            "Mode Slide PowerPoint",
+            value=True,
+            help="Tampilkan 1 slide per layar layaknya PowerPoint Presentation. Matikan untuk menggulir semua langkah sekaligus."
+        )
         if st.button("🔄 Muat Ulang Output Terbaru", use_container_width=True):
             st.cache_data.clear()
             st.rerun()
@@ -1077,8 +1212,11 @@ with st.sidebar:
 # ==============================================================================
 # 5. ROUTING HALAMAN AKTIF
 # ==============================================================================
-if active_page in NOTEBOOK_MAP:
-    render_notebook_output_page(active_page, show_code=show_code_toggle)
+if active_page == PAGES[0]:
+    render_cover_slide()
+
+elif active_page in NOTEBOOK_MAP:
+    render_notebook_output_page(active_page, show_code=show_code_toggle, ppt_mode=ppt_mode_toggle)
 
 else:
     # HALAMAN 5: DASHBOARD INSIGHT INTERAKTIF (PROGRAM 04)
